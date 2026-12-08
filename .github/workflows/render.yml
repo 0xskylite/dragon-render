@@ -1,0 +1,62 @@
+name: render
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/render.yml']
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {start: 1, end: 100}
+          - {start: 101, end: 200}
+          - {start: 201, end: 300}
+          - {start: 301, end: 400}
+          - {start: 401, end: 500}
+          - {start: 501, end: 600}
+          - {start: 601, end: 700}
+          - {start: 701, end: 800}
+          - {start: 801, end: 900}
+          - {start: 901, end: 1000}
+          - {start: 1001, end: 1100}
+          - {start: 1101, end: 1200}
+          - {start: 1201, end: 1300}
+          - {start: 1301, end: 1400}
+          - {start: 1401, end: 1500}
+          - {start: 1501, end: 1600}
+          - {start: 1601, end: 1700}
+          - {start: 1701, end: 1800}
+          - {start: 1801, end: 1900}
+          - {start: 1901, end: 2000}
+          - {start: 2001, end: 2100}
+          - {start: 2101, end: 2200}
+          - {start: 2201, end: 2300}
+          - {start: 2301, end: 2303}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble scene
+        run: |
+          cat scene_parts/dragon_scene.blend.part* > dragon_scene.blend
+          ls -la dragon_scene.blend
+      - name: Get Blender 5.2
+        run: |
+          for u in https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.0-linux-x64.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2/blender-5.2.0-linux-x64.tar.xz https://mirror.dotsrc.org/blender/release/Blender5.2/blender-5.2.0-linux-x64.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.0-linux-x64.tar.xz; do curl -fsL -o blender.tar.xz "$u" && tar -tf blender.tar.xz >/dev/null && break; done
+          tar -xf blender.tar.xz && mv blender-5.2.0-linux-x64 blender-bin
+      - name: Verify
+        run: ./blender-bin/blender -b dragon_scene.blend --python-expr "import bpy; s=bpy.context.scene; print('SETUP OK',s.render.engine,s.cycles.samples,s.cycles.use_denoising,s.render.resolution_x,s.render.resolution_y,s.render.fps,s.frame_start,s.frame_end)"
+      - name: Render
+        run: |
+          mkdir -p frames
+          ./blender-bin/blender -b dragon_scene.blend -o "$PWD/frames/f_" -s ${{ matrix.start }} -e ${{ matrix.end }} -a
+          ls frames | wc -l
+      - name: Push frames branch
+        run: |
+          git config user.email "render@local"; git config user.name "render"
+          git checkout --orphan frames-${{ matrix.start }}-${{ matrix.end }}
+          find . -maxdepth 1 ! -name frames ! -name .git ! -name . -exec rm -rf {} +
+          git add -A && git commit -m "frames ${{ matrix.start }}-${{ matrix.end }}"
+          git push -f origin frames-${{ matrix.start }}-${{ matrix.end }}
